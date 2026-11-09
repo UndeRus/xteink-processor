@@ -118,7 +118,8 @@ export async function renderXtcPages(chapters, opts, grayscale) {
     y += paraGap;
 
     ctx.font = `${fontSize}px ${fontFamily}`;
-    for (const para of ch.paras || []) {
+    for (const item of ch.paras || []) {
+      const para = typeof item === 'string' ? item : (item.text || '');
       const lines = wrapText(ctx, para, contentWidth);
       for (const line of lines) {
         ensureSpace(lineHeight);

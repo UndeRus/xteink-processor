@@ -1,5 +1,5 @@
 // Lõi chuyển đổi: các tài liệu đã parse + TOC gốc -> danh sách chương {title, paras[]}.
-import { UserError, cleanText, looksLikeChapterTitle, tick } from './util.js';
+import { UserError, cleanText, escapeXml, looksLikeChapterTitle, tick } from './util.js';
 import { t } from './i18n.js';
 
 const SKIP = new Set([
@@ -28,9 +28,15 @@ function hrefOf(el) {
     || el.getAttribute('xlink:href') || el.getAttributeNS?.('http://www.w3.org/1999/xlink', 'href') || '';
 }
 
-/** Duyệt một tài liệu, ghi ra luồng item {t:'p'|'h'|'a', ...}. */
-function flatten(doc, docHref, targets, out) {
+/** Duyệt một tài liệu, ghi ra luồng item {t:'p'|'h'|'a'|'b', ...}.
+ * Với tài liệu data-fmt="1" (fb2) giữ lại inline markup ở html của đoạn;
+ * блоки data-rich="1" (poem/cite/table/…) đẩy vào như item {t:'b'} với HTML sẵn. */
+function flatten(doc, docHref, targets, out, richHtml) {
+  const RICH = { strong: 'strong', b: 'strong', em: 'em', emphasis: 'em', i: 'em', u: 'em', del: 'del', s: 'del', sub: 'sub', sup: 'sup', code: 'code' };
+  const richRoot = doc.documentElement;
+  const rich = !!(richRoot && richRoot.getAttribute && richRoot.getAttribute('data-fmt') === '1');
   let buf = [];
+  let bufH = []; // rich: екрановані шматки тексту + теги
   let linkChars = 0, totalChars = 0;
   let inLink = 0, headingDepth = 0, pre = 0;
   let pendingCap = null; // {letter, block, loose}
@@ -40,10 +46,14 @@ function flatten(doc, docHref, targets, out) {
   const flush = () => {
     if (headingDepth) return;
     const text = cleanText(buf.join(''));
-    if (text) {
-      out.push({ t: 'p', text, link: linkChars > 0 && linkChars >= totalChars * 0.9, cls: flagCls });
+    const hasTags = rich && bufH.some(s => s.charCodeAt(0) === 60); // '<...' — тег, не екранований текст
+    if (text || hasTags) {
+      const flag = linkChars > 0 && linkChars >= totalChars * 0.9;
+      if (rich) out.push({ t: 'p', text, html: bufH.join('') || '', link: flag, cls: flagCls });
+      else out.push({ t: 'p', text, link: flag, cls: flagCls });
     }
     buf = []; linkChars = 0; totalChars = 0;
+    bufH = [];
   };
 
   const addText = (s) => {
@@ -53,6 +63,7 @@ function flatten(doc, docHref, targets, out) {
       pendingCap = null;
     }
     buf.push(s);
+    if (rich) bufH.push(escapeXml(s));
     const n = s.replace(/\s+/g, '').length;
     totalChars += n;
     if (inLink) linkChars += n;
@@ -97,6 +108,14 @@ function flatten(doc, docHref, targets, out) {
     const el = node;
     const name = (el.localName || '').toLowerCase();
 
+    // готовий HTML-блок (fb2: poem/cite/epigraph/annotation/table/note)
+    if (rich && el.getAttribute && el.getAttribute('data-rich')) {
+      flush();
+      pendingCap = null;
+      out.push({ t: 'b', text: cleanText(el.textContent || ''), html: (richHtml && richHtml.get(el)) || '' });
+      return;
+    }
+
     const id = el.getAttribute('id') || (name === 'a' ? el.getAttribute('name') : null);
     if (id && targets && targets.has(id)) {
       flush();
@@ -104,7 +123,13 @@ function flatten(doc, docHref, targets, out) {
     }
 
     if (SKIP.has(name)) return;
-    if (name === 'img') { handleImage(el); return; }
+    if (name === 'img') {
+      if (rich) {
+        const src = hrefOf(el);
+        if (src) bufH.push(`<img src="${escapeXml(src)}"${el.getAttribute('alt') ? ` alt="${escapeXml(el.getAttribute('alt'))}"` : ''}/>`);
+      } else handleImage(el);
+      return;
+    }
     if (name === 'svg') {
       const im = Array.from(el.getElementsByTagName('*')).find(e => e.localName === 'image');
       if (im) handleImage(im);
@@ -122,6 +147,7 @@ function flatten(doc, docHref, targets, out) {
       headingDepth = 0;
       const text = cleanText(buf.join(''));
       buf = []; linkChars = 0; totalChars = 0;
+      bufH = [];
       if (text) out.push({ t: 'h', level: Number(hm[1]), text });
       return;
     }
@@ -130,6 +156,29 @@ function flatten(doc, docHref, targets, out) {
     const isLink = name === 'a' && (el.hasAttribute('filepos') ||
       (href && (!/^[a-z][a-z0-9+.-]*:/i.test(href) || /^(kindle|filepos):/i.test(href))));
     if (isLink) inLink++;
+
+    // rich: зберігаємо inline-теги поки що у bufH
+    const richClose = [];
+    if (rich) {
+      if (name === 'a') {
+        const rawH = el.getAttribute('href') || '';
+        const attrs =
+          (el.getAttribute('id') ? ` id="${escapeXml(el.getAttribute('id'))}"` : '') +
+          (rawH ? ` href="${escapeXml(rawH)}"` : '') +
+          (el.getAttribute('class') ? ` class="${escapeXml(el.getAttribute('class'))}"` : '');
+        if (attrs) {
+          bufH.push(`<a${attrs}>`);
+          richClose.push('</a>');
+        }
+      } else if (name === 'span' && /^fb2-/.test(el.className || '')) {
+        bufH.push(`<span class="${escapeXml(el.className)}">`);
+        richClose.push('</span>');
+      } else if (RICH[name]) {
+        bufH.push(`<${RICH[name]}>`);
+        richClose.push(`</${RICH[name]}>`);
+      }
+    }
+
     if (BLOCK.has(name) || hm) {
       const wasHeading = headingDepth;
       if (wasHeading) addText(' '); else flush();
@@ -149,6 +198,7 @@ function flatten(doc, docHref, targets, out) {
     } else {
       for (const c of el.childNodes) walk(c);
     }
+    for (const cl of richClose) bufH.push(cl);
     if (isLink) inLink--;
   };
 
@@ -202,7 +252,7 @@ export async function normalize(book, report) {
     if (tocDocs.has(d.href)) continue; // trang mục lục trong nội dung
     const start = stream.length;
     stream.push({ t: 'doc', href: d.href, title: cleanText(d.doc.title || '') });
-    flatten(d.doc, d.href, targets.get(d.href), stream);
+    flatten(d.doc, d.href, targets.get(d.href), stream, d.richHtml);
     d.doc = null; // giải phóng bộ nhớ
     removeInlineToc(stream, start + 1);
     if (n % 5 === 0) { report && report(t('conv.processing'), n / docs.length); await tick(); }
@@ -231,14 +281,17 @@ export async function normalize(book, report) {
     let first = true;
     for (let i = from; i < to; i++) {
       const it = stream[i];
-      if (it.t !== 'p' && it.t !== 'h') continue;
+      if (it.t !== 'p' && it.t !== 'h' && it.t !== 'b') continue;
       if (skip > 0) { skip--; first = false; continue; }
       if (first && dropDupHeading && title && (it.t === 'h' || it.cls || looksLikeChapterTitle(it.text)) && similar(title, it.text)) {
         first = false;
         continue;
       }
       first = false;
-      paras.push(it.text);
+      if (it.t === 'b') paras.push({ t: 'b', text: it.text, html: it.html });
+      else if (it.t === 'h') paras.push({ t: 'h', level: it.level, text: it.text });
+      else if (it.html) paras.push({ t: 'p', text: it.text, html: it.html });
+      else paras.push(it.text);
     }
     return paras;
   };
@@ -254,13 +307,14 @@ export async function normalize(book, report) {
   if (!chapters.length) throw new UserError(t('err.normalize.empty'));
 
   // Tách chương quá dài
+  const paraText = p => (typeof p === 'string' ? p : (p.text || ''));
   const final = [];
   for (const ch of chapters) {
-    const total = ch.paras.reduce((a, p) => a + p.length, 0);
+    const total = ch.paras.reduce((a, p) => a + paraText(p).length, 0);
     if (total <= MAX_CHARS) { final.push(ch); continue; }
     let part = [], size = 0, k = 1;
     for (const p of ch.paras) {
-      part.push(p); size += p.length;
+      part.push(p); size += paraText(p).length;
       if (size >= MAX_CHARS / 2) {
         final.push({ title: k === 1 ? ch.title : `${ch.title} (${k})`, paras: part });
         part = []; size = 0; k++;
@@ -363,9 +417,11 @@ function boundsFromHeadings(stream) {
       else if (looksLikeChapterTitle(it.text)) reCount++;
     }
   }
+  // Обираємо найчастіший рівень заголовків (≥2 штук): він зазвичай відповідає
+  // главам; послідовно найнижчий — це нерідко «часті» з десятками глав усередині.
   let L = null;
-  for (const lvl of [...counts.keys()].sort((a, b) => a - b)) {
-    if (counts.get(lvl) >= 2) { L = lvl; break; }
+  for (const [lvl, n] of counts) {
+    if (n >= 2 && (L == null || n > counts.get(L) || (n === counts.get(L) && lvl < L))) L = lvl;
   }
   let pick;
   if (L != null) pick = it => (it.t === 'h' && it.level === L) || (it.t === 'p' && it.cls);

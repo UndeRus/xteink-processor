@@ -10,7 +10,7 @@ test('convert txt produces epub blob', async () => {
   const file = new File([buf], 'sample.txt', { type: 'text/plain' });
   const res = await convert(file, () => {});
   assert.ok(res.blob.size > 0);
-  assert.match(res.filename, /\.epub$/);
+  assert.strictEqual(res.filename, 'sample.epub');
   assert.ok(res.chapters >= 1);
 });
 

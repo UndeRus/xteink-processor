@@ -60,6 +60,7 @@ const DICT = {
     'err.archive.broken': 'Tệp nén bị hỏng hoặc không đọc được.',
     'chapter.preface': 'Mở đầu',
     'chapter.part': 'Phần',
+    'chapter.notes': 'Chú thích',
   },
   en: {
     'app.title': 'Xteink EPUB',
@@ -119,6 +120,7 @@ const DICT = {
     'err.archive.broken': 'The archive is damaged or could not be read.',
     'chapter.preface': 'Beginning',
     'chapter.part': 'Part',
+    'chapter.notes': 'Notes',
   },
   ru: {
     'app.title': 'Xteink EPUB',
@@ -178,6 +180,7 @@ const DICT = {
     'err.archive.broken': 'Архив повреждён или не может быть прочитан.',
     'chapter.preface': 'Начало',
     'chapter.part': 'Часть',
+    'chapter.notes': 'Примечания',
   },
 };
 

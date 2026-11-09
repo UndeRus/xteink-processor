@@ -104,6 +104,22 @@ export function extOf(name) {
   return m ? m[1].toLowerCase() : '';
 }
 
+/**
+ * Имя выходного файла: "Автор - Название.ext"; не хватает меты — имя исходного
+ * файла; даже baseName пустой — "book.ext". Суффиксов и брендов не добавляет.
+ */
+export function buildOutputName({ title = '', author = '', fallback = '', ext = 'epub' } = {}) {
+  const a = (Array.isArray(author) ? author.filter(Boolean) : [author])
+    .join(', ').trim();
+  const tt = String(title || '').trim();
+  let base = '';
+  if (a && tt) base = `${a} - ${tt}`;
+  else if (tt) base = tt;
+  else base = String(fallback || '').trim() || 'book';
+  const safe = safeFileName(base) || safeFileName(String(fallback || '')) || 'book';
+  return `${safe}.${ext}`;
+}
+
 /** Giải đường dẫn tương đối `href` so với file `base` (đường dẫn kiểu zip). */
 export function resolvePath(base, href) {
   let path = href.split('#')[0];

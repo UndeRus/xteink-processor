@@ -1,5 +1,5 @@
 // Điều phối: file -> reader -> normalize -> cover -> writer.
-import { UserError, extOf, baseName, cleanText, safeFileName } from './util.js';
+import { UserError, extOf, baseName, cleanText, buildOutputName } from './util.js';
 import { normalize } from './normalize.js';
 import { processCover } from './cover.js';
 import { writeEpub } from './writer.js';
@@ -33,7 +33,7 @@ export async function convert(file, report = () => {}, options = {}) {
   if (outputFormat === 'xtc' || outputFormat === 'xtch') {
     report(t('conv.packaging'), 0.92);
     const grayscale = outputFormat === 'xtch';
-    const res = await buildXtcBlob(book, chapters, typography, grayscale);
+    const res = await buildXtcBlob(book, chapters, typography, grayscale, baseName(file.name));
     report(t('conv.done'), 1);
     return { blob: res.blob, filename: res.filename, chapters: res.chapters, hasCover: false, pages: res.pages };
   }
@@ -41,9 +41,13 @@ export async function convert(file, report = () => {}, options = {}) {
   const cover = await processCover(book.cover);
   report(t('conv.packaging'), 0.92);
   const title = cleanText(book.meta.title || '') || baseName(file.name);
-  const blob = await writeEpub({ ...book.meta, title }, chapters, cover);
+  const blob = await writeEpub({ ...book.meta, title }, chapters, cover, book.images || []);
   report(t('conv.done'), 1);
-  const author = safeFileName((book.meta.author || []).filter(Boolean).join(', '));
-  const name = [safeFileName(title) || safeFileName(baseName(file.name)) || 'ebook', author, 'xte'].filter(Boolean).join(' - ');
-  return { blob, filename: `${name}.epub`, chapters: chapters.length, hasCover: !!cover };
+  const filename = buildOutputName({
+    title: cleanText(book.meta.title || ''),
+    author: (book.meta.author || []).map(cleanText).filter(Boolean),
+    fallback: baseName(file.name),
+    ext: 'epub',
+  });
+  return { blob, filename, chapters: chapters.length, hasCover: !!cover };
 }
