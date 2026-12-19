@@ -122,7 +122,7 @@ export async function readEpub(file, report) {
     i++;
     if (text == null) continue;
     docs.push({ href: item.path, doc: parseMarkup(text) });
-    if (i % 8 === 0) { report && report(`Đang đọc nội dung (${i}/${items.length})…`, i / items.length); await tick(); }
+    if (i % 8 === 0) { report && report(t('conv.reading.progress', { done: i, total: items.length }), i / items.length); await tick(); }
   }
 
   // --- bìa

@@ -4,7 +4,7 @@ setupDom();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { convert } = await import('../src/convert.js');
+const { convert } = await import('../core/convert.js');
 
 const FB2 = `<?xml version="1.0" encoding="utf-8"?>
 <FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:xlink="http://www.w3.org/1999/xlink">

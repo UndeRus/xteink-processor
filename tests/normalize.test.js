@@ -2,7 +2,7 @@ import { setupDom } from './helpers/dom.js';
 setupDom();
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { normalize } = await import('../src/normalize.js');
+const { normalize } = await import('../core/normalize.js');
 
 test('normalize produces chapters from headings', async () => {
   const doc = document.implementation.createHTMLDocument('t');

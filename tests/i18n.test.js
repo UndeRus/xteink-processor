@@ -2,7 +2,7 @@ import { setupDom } from './helpers/dom.js';
 setupDom();
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { t, setLang, getLang } = await import('../src/i18n.js');
+const { t, setLang, getLang } = await import('../core/i18n.js');
 
 test('default language supported', () => {
   assert.ok(['vi','en','ru'].includes(getLang()));

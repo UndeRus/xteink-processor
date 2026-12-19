@@ -15,7 +15,7 @@ const entries = [
   'app.js',
   'manifest.webmanifest',
   'sw.js',
-  'src',
+  'core',
   'vendor',
   'icons',
 ];

@@ -36,6 +36,7 @@ const DICT = {
     'settings.fontFamily': 'Phông',
     // convert messages
     'conv.reading': 'Đang đọc tệp…',
+    'conv.reading.progress': 'Đang đọc nội dung ({done}/{total})…',
     'conv.processing': 'Đang xử lý nội dung…',
     'conv.cover': 'Đang xử lý ảnh bìa…',
     'conv.packaging': 'Đang đóng gói EPUB…',
@@ -71,6 +72,7 @@ const DICT = {
     'batch.item.failed': 'Không chuyển đổi được',
     'batch.state.pending': 'Đang đợi',
     'batch.state.running': 'Đang chuyển…',
+    'batch.state.delivering': 'Đang gửi…',
     'batch.state.ok': 'Sẵn sàng',
     'batch.state.error': 'Lỗi',
     'batch.state.skipped': 'Đã bỏ qua',
@@ -119,6 +121,7 @@ const DICT = {
     'settings.margin': 'Margin',
     'settings.fontFamily': 'Font family',
     'conv.reading': 'Reading file…',
+    'conv.reading.progress': 'Reading content ({done}/{total})…',
     'conv.processing': 'Processing content…',
     'conv.cover': 'Processing cover image…',
     'conv.packaging': 'Packaging EPUB…',
@@ -154,6 +157,7 @@ const DICT = {
     'batch.item.failed': 'Conversion failed',
     'batch.state.pending': 'Waiting',
     'batch.state.running': 'Converting…',
+    'batch.state.delivering': 'Sending…',
     'batch.state.ok': 'Ready',
     'batch.state.error': 'Failed',
     'batch.state.skipped': 'Skipped',
@@ -202,6 +206,7 @@ const DICT = {
     'settings.margin': 'Поля',
     'settings.fontFamily': 'Шрифт',
     'conv.reading': 'Чтение файла…',
+    'conv.reading.progress': 'Чтение содержимого ({done}/{total})…',
     'conv.processing': 'Обработка содержимого…',
     'conv.cover': 'Обработка обложки…',
     'conv.packaging': 'Упаковка EPUB…',
@@ -237,6 +242,7 @@ const DICT = {
     'batch.item.failed': 'Не удалось конвертировать',
     'batch.state.pending': 'Ожидает',
     'batch.state.running': 'Конвертируется…',
+    'batch.state.delivering': 'Отправляется…',
     'batch.state.ok': 'Готово',
     'batch.state.error': 'Ошибка',
     'batch.state.skipped': 'Пропущено',
@@ -281,4 +287,10 @@ export function t(key, vars) {
 }
 export const SUPPORTED_LANGS = Object.keys(DICT);
 export { DICT };
+/** Дописать ключи потребителя ядра: { lang: { key: text } }. Неизвестные языки пропускаются. */
+export function addMessages(messages) {
+  for (const [lang, entries] of Object.entries(messages || {})) {
+    if (Object.prototype.hasOwnProperty.call(DICT, lang)) Object.assign(DICT[lang], entries);
+  }
+}
 export function detectLang() { return detect(); }

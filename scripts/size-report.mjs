@@ -4,7 +4,7 @@
 import { setupDom } from '../tests/helpers/dom.js';
 setupDom();
 import { readFileSync } from 'node:fs';
-import { decodeMarkup, parseXml, cleanText } from '../src/util.js';
+import { decodeMarkup, parseXml, cleanText } from '../core/util.js';
 
 const path = process.argv[2];
 if (!path) { console.error('usage: node scripts/size-report.mjs file.fb2'); process.exit(1); }
@@ -34,7 +34,7 @@ walkIn(root);
 console.log('  tags ≈', tagBytes, '| text =', textBytes, 'bytes /', textChars, 'chars | base64-binaries:', b64Bytes);
 
 // --- конвертація ---
-const { convert } = await import('../src/convert.js');
+const { convert } = await import('../core/convert.js');
 const file = new File([raw], path.split(/[\\/]/).pop(), { type: 'application/x-fictionbook+xml' });
 const res = await convert(file, () => {});
 console.log('выходной epub:', res.blob.size, 'байт |', res.filename, '| глав:', res.chapters);

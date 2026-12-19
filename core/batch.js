@@ -1,12 +1,13 @@
 // Пакетная конвертация: сбор файлів (в тому числе з вложенных папок),
 // последовательная очередь (XTC-рендер прожорлив), статусы, отчёт об ошибках.
 // Архивы (fb2.zip и прочие) раскрываются автоматически: каждая книга внутри
-// становится отдельным элементом очереди. Результаты — в stash.js (IndexedDB/память).
+// становится отдельным элементом очереди. Результаты — в store (см. store.js),
+// который передаёт вызывающий; без него — память на время пачки.
 import { UserError, extOf } from './util.js';
 import { isArchiveName, listArchiveEntries, extractArchiveEntry, closeArchive } from './archive.js';
 import { prepareBook, writeOutputs, SUPPORTED } from './convert.js';
 import { t } from './i18n.js';
-import * as stash from './stash.js';
+import { createMemoryStore } from './store.js';
 
 const BOOK_RE = new RegExp(`\\.(${SUPPORTED.join('|')})$`, 'i');
 /** Всё, что стоит пытаться конвертировать в пачке (книги + архивы-исключения). */
@@ -90,16 +91,19 @@ const DEFAULT_ARCHIVES = {
 
 /**
  * @param {{file:File, name:string, path:string}[]} inputs
- * @param {{formats:string[], typography?:object, archives?:object}} options
+ * @param {{formats:string[], typography?:object, archives?:object, store?:object}} options
  * @param {{
- *   onUpdate:(item:object, i:number)=>void,   // статус элемента изменился
- *   onProgress:(done:number,total:number)=>void,
- *   isCancelled:()=>boolean,
+ *   onUpdate?:(item:object, i:number)=>void,   // статус элемента изменился
+ *   onProgress?:(done:number,total:number)=>void,
+ *   isCancelled?:()=>boolean,
+ *   onResult?:(output:object, blob:Blob, item:object)=>Promise<void>|void, // ошибка помечает книгу как упавшую
  * }} hooks
- * @returns {Promise<{done:number, failed:number, items:object[], failedInputs:object[]}>}
+ * @returns {Promise<{done:number, failed:number, items:object[], failedInputs:object[], store:object}>}
  */
-export async function runBatch(inputs, options, hooks) {
+export async function runBatch(inputs, options = {}, hooks = {}) {
+  hooks = { onUpdate() {}, onProgress() {}, isCancelled: () => false, ...hooks };
   const archives = options.archives || DEFAULT_ARCHIVES;
+  const store = options.store || createMemoryStore();
   const toItem = (input) => ({
     input,
     file: input.file || null,
@@ -115,7 +119,8 @@ export async function runBatch(inputs, options, hooks) {
   hooks.onProgress(0, items.length);
 
   let done = 0, failed = 0;
-  const usedNames = await loadUsedNames();
+  const keep = options.keepResults !== false;
+  const usedNames = await loadUsedNames(store);
   const meta = [];
   for (let idx = 0; idx < items.length; idx++) {
     const it = items[idx];
@@ -149,8 +154,14 @@ export async function runBatch(inputs, options, hooks) {
         for (const o of outs) {
           const filename = uniqueName(o.filename, usedNames);
           const id = `r${(++uidSeq).toString(36)}-${it.path.replace(/[^\w.-]+/g, '_')}-${o.ext}`;
-          await stash.putResult(id, o.blob);
-          it.outputs.push({ id, ext: o.ext, filename, size: o.blob.size, chapters: o.chapters, hasCover: o.hasCover, pages: o.pages });
+          const out = { id, ext: o.ext, filename, size: o.blob.size, chapters: o.chapters, hasCover: o.hasCover, pages: o.pages };
+          if (hooks.onResult) {
+            it.state = 'delivering';
+            hooks.onUpdate(snapshot(it), idx);
+            await hooks.onResult({ ...out }, o.blob, snapshot(it));
+          }
+          if (keep) await store.putResult(id, o.blob);
+          it.outputs.push(out);
           meta.push({ id, filename, ext: o.ext, size: o.blob.size, book: it.path, state: 'ok' });
         }
         it.state = 'ok';
@@ -164,14 +175,14 @@ export async function runBatch(inputs, options, hooks) {
       console.error('batch item failed:', it.name, e);
     }
     if (isArchiveName(it.name)) await archives.close().catch(() => {});
-    await stash.putMeta(meta);
+    if (keep) await store.putMeta(meta);
     hooks.onUpdate(snapshot(it), idx);
     done++;
     hooks.onProgress(done, items.length);
     await tick();
   }
   const failedInputs = items.filter(it => it.state === 'error').map(it => it.input);
-  return { done, failed, items: items.map(snapshot), failedInputs };
+  return { done, failed, items: items.map(snapshot), failedInputs, store };
 }
 
 const tick = () => new Promise(r => setTimeout(r, 0));
@@ -184,8 +195,8 @@ function snapshot(it) {
 }
 
 /** Имена, уже лежащие в хранилище (чтобы вторая пачка не переименовала всё в (2)). */
-async function loadUsedNames() {
-  const saved = await stash.getMeta();
+async function loadUsedNames(store) {
+  const saved = await store.getMeta();
   return new Set((saved || []).map(m => m.filename));
 }
 
@@ -193,15 +204,16 @@ async function loadUsedNames() {
 
 /** Zip «скачать всё»: epub уже deflate-жат сам, поэтому STORE без пересжатия.
  * @param {object[]} metaItems — [{id, filename, size, ...}]
+ * @param {object} store — хранилище, куда пачка складывала результаты
  * @returns {Promise<{blob:Blob, count:number}>}
  */
-export async function buildBatchZip(metaItems) {
+export async function buildBatchZip(metaItems, store) {
   const JSZip = globalThis.JSZip;
   const zip = new JSZip();
   const used = new Set();
   let count = 0;
   for (const m of metaItems) {
-    const blob = await stash.getResult(m.id);
+    const blob = await store.getResult(m.id);
     if (!blob) continue;
     const name = uniqueName(m.filename, used);
     // Blob отдаём как байты: STORE не пересжимает, а jsdom-блобы JSZip не умеет читать напрямую

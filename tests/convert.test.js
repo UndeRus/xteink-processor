@@ -3,7 +3,7 @@ setupDom();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const { convert } = await import('../src/convert.js');
+const { convert } = await import('../core/convert.js');
 
 test('convert txt produces epub blob', async () => {
   const buf = readFileSync(new URL('./fixtures/sample.txt', import.meta.url));

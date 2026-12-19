@@ -38,7 +38,7 @@ export async function readMobi(file, report) {
     const entry = { href: `s${String(i).padStart(5, '0')}`, doc };
     docs.push(entry);
     sectionDocs.set(i, entry);
-    if (i % 6 === 0) { report && report(`Đang đọc nội dung (${i + 1}/${n})…`, i / n); await tick(); }
+    if (i % 6 === 0) { report && report(t('conv.reading.progress', { done: i + 1, total: n }), i / n); await tick(); }
   }
   if (!docs.length) throw new UserError(t('err.mobi.nocontent'));
 

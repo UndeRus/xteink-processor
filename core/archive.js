@@ -1,6 +1,7 @@
 import { Archive } from '../vendor/libarchive.js';
 import { UserError } from './util.js';
 import { t } from './i18n.js';
+import { getConfig } from './config.js';
 
 const SUPPORTED_BOOK_EXT = new Set(['epub', 'azw3', 'azw', 'mobi', 'prc', 'txt', 'html', 'htm', 'xhtml', 'fb2']);
 
@@ -17,7 +18,7 @@ let archiveInstance = null;
 
 export async function listArchiveEntries(file) {
   try {
-    Archive.init({ workerUrl: 'vendor/worker-bundle.js' });
+    Archive.init({ workerUrl: getConfig().archiveWorkerUrl });
   } catch { /* already initialized */ }
   try {
     archiveInstance = await Archive.open(file);

@@ -1,11 +1,11 @@
-import { convert } from './src/convert.js';
-import { UserError } from './src/util.js';
-import { t, setLang, getLang, SUPPORTED_LANGS } from './src/i18n.js';
-import { isArchiveName, listArchiveEntries, extractArchiveEntry, closeArchive } from './src/archive.js';
 import {
-  runBatch, collectFromDataTransfer, collectFromFileList, buildBatchZip, isBookName,
-} from './src/batch.js';
-import * as stash from './src/stash.js';
+  convert, UserError, t, setLang, getLang,
+  isArchiveName, listArchiveEntries, extractArchiveEntry, closeArchive,
+  runBatch, collectFromDataTransfer, collectFromFileList, buildBatchZip,
+  createIdbStore,
+} from './core/index.js';
+
+const stash = createIdbStore();
 
 const $ = id => document.getElementById(id);
 const sections = ['drop', 'archive', 'progress', 'batch', 'batchdone', 'done', 'error'];
@@ -173,6 +173,7 @@ async function startBatch(inputs) {
     const res = await runBatch(inputs, {
       formats: formatsFor($('format').value),
       typography: readOptions().typography,
+      store: stash,
     }, {
       onUpdate: (snap, i) => { live[i] = snap; renderBatchList(live); },
       onProgress: (done, total) => {
@@ -246,7 +247,7 @@ async function buildZip() {
   a.textContent = t('batch.download.all', { count: items.length });
   a.removeAttribute('href');
   try {
-    const { blob } = await buildBatchZip(items);
+    const { blob } = await buildBatchZip(items, stash);
     setUrl('zip', URL.createObjectURL(blob));
     a.href = zipUrl;
     a.download = 'xteink-converted.zip';
@@ -257,7 +258,7 @@ async function buildZip() {
 }
 
 async function showStorage() {
-  const est = await stash.storageUsage();
+  const est = await stash.usage();
   $('batch-storage').textContent = est
     ? t('batch.storage', { used: formatSize(est.usage) })
     : '';
@@ -334,7 +335,7 @@ $('retry').addEventListener('click', () => show('drop'));
 $('batch-again').addEventListener('click', () => show('drop'));
 $('batch-cancel').addEventListener('click', () => { cancelled = true; });
 $('batch-clear').addEventListener('click', async () => {
-  await stash.clearStash();
+  await stash.clear();
   setUrl('zip', null); setUrl('file', null);
   $('batch-results').innerHTML = '';
   show('drop');

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { isArchiveName } = await import('../src/archive.js');
+const { isArchiveName } = await import('../core/archive.js');
 
 test('isArchiveName detects archives', () => {
   assert.equal(isArchiveName('a.zip'), true);

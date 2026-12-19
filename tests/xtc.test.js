@@ -2,8 +2,8 @@ import { setupDom } from './helpers/dom.js';
 setupDom();
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { encodeXtg, encodeXth, XTG_MAGIC, XTH_MAGIC } = await import('../src/xtcCodec.js');
-const { buildXtc } = await import('../src/xtcWriter.js');
+const { encodeXtg, encodeXth, XTG_MAGIC, XTH_MAGIC } = await import('../core/xtcCodec.js');
+const { buildXtc } = await import('../core/xtcWriter.js');
 
 test('encodeXtg has correct magic', () => {
   const pixels = new Uint8Array(8 * 8).fill(1);

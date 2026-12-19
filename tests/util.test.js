@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanText, safeFileName, baseName, extOf, resolvePath, looksLikeChapterTitle } from '../src/util.js';
-import { decodeText, splitTxt } from '../src/readers/txt.js';
+import { cleanText, safeFileName, baseName, extOf, resolvePath, looksLikeChapterTitle } from '../core/util.js';
+import { decodeText, splitTxt } from '../core/readers/txt.js';
 
 test('cleanText normalizes spaces', () => {
   assert.equal(cleanText('Hello   world'), 'Hello world');
