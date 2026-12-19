@@ -33,6 +33,7 @@
           <option value="epub">EPUB</option>
           <option value="xtc">XTC</option>
           <option value="xtch">XTCH</option>
+          <option value="both" data-i18n="settings.format.both">EPUB + XTC</option>
         </select>
       </label>
       <details id="adv">
@@ -53,10 +54,15 @@
     <section id="drop" class="drop" tabindex="0" role="button" aria-label="Choose or drop an ebook file" data-i18n-aria="drop.aria">
       <div class="drop-title" data-i18n="drop.title">Drop an ebook here</div>
       <div class="drop-or" data-i18n="drop.or">or</div>
-      <button type="button" id="pick" class="btn" data-i18n="drop.pick">Choose file</button>
+      <div class="drop-btns">
+        <button type="button" id="pick" class="btn" data-i18n="drop.pick">Choose file</button>
+        <button type="button" id="pick-batch" class="btn" data-i18n="batch.pick.folder">Choose folder</button>
+      </div>
       <input id="file" type="file" hidden
         accept=".epub,.azw3,.azw,.mobi,.prc,.txt,.html,.htm,.xhtml,.fb2,.zip,.rar,.7z,.tar,.tgz,.gz">
+      <input id="dirinput" type="file" hidden multiple webkitdirectory directory>
       <div class="formats" data-i18n="drop.formats">EPUB · AZW3 · AZW · MOBI · PRC · TXT · HTML · FB2 · ZIP · RAR · 7Z</div>
+      <div class="drop-hint" data-i18n="batch.drop.hint">Or drop a whole folder here</div>
     </section>
 
     <section id="archive" class="card" hidden>
@@ -69,6 +75,28 @@
       <div id="fname" class="fname"></div>
       <div class="bar"><div id="barfill"></div></div>
       <div id="stage" class="stage"></div>
+    </section>
+
+    <section id="batch" class="card" hidden aria-live="polite">
+      <div class="ok" data-i18n="batch.title">Batch conversion</div>
+      <div id="batch-stage" class="stage"></div>
+      <div class="bar"><div id="batchfill"></div></div>
+      <div id="batch-count" class="stage"></div>
+      <ul id="batch-list" class="batch-list"></ul>
+      <button type="button" id="batch-cancel" class="btn" data-i18n="batch.cancel">Cancel</button>
+    </section>
+
+    <section id="batchdone" class="card" hidden>
+      <div class="ok" data-i18n="batch.done.title">Batch finished</div>
+      <div id="batch-summary" class="stage"></div>
+      <div id="batch-warn" class="warn" hidden></div>
+      <a id="batch-zip" class="btn primary" href="#">Download all</a>
+      <ul id="batch-results" class="batch-results"></ul>
+      <div id="batch-errors" class="errs" hidden></div>
+      <div id="batch-storage" class="stage"></div>
+      <button type="button" id="batch-retry" class="link" data-i18n="batch.retry.failed">Retry failed</button>
+      <button type="button" id="batch-clear" class="link" data-i18n="batch.clear">Clear</button>
+      <button type="button" id="batch-again" class="link" data-i18n="again">Convert another file</button>
     </section>
 
     <section id="done" class="card" hidden>

@@ -1,6 +1,6 @@
 // Service worker: precache toàn bộ asset, cache-first, có version.
 // Đổi VERSION mỗi khi sửa bất kỳ file nào trong danh sách.
-const VERSION = 'v6';
+const VERSION = 'v8';
 const CACHE = `xteink-epub-${VERSION}`;
 const ASSETS = [
   './',
@@ -13,6 +13,10 @@ const ASSETS = [
   'src/cover.js',
   'src/writer.js',
   'src/util.js',
+  'src/i18n.js',
+  'src/archive.js',
+  'src/stash.js',
+  'src/batch.js',
   'src/readers/epub.js',
   'src/readers/mobi.js',
   'src/readers/fb2.js',
